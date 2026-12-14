@@ -66,14 +66,9 @@ jobs:
         # The launcher offers each archive of the latest release as a build, and updates to the one installed.
         # modules: built into this build only, on top of MODULES, in the same format
         include:
-          - build: playerbots
-            # mod-playerbots only builds on this fork
-            azerothcore-repository: https://github.com/mod-playerbots/azerothcore-wotlk
-            azerothcore-branch: Playerbot
-            modules: |
-              https://github.com/mod-playerbots/mod-playerbots
-              https://github.com/jrad7/mod-dungeon-clear
-              https://github.com/Wishmaster117/mod-multibot-bridge
+          - build: standard
+            azerothcore-repository: https://github.com/azerothcore/azerothcore-wotlk
+            azerothcore-branch: master
     env:
       BUILD: ${{ matrix.build }}
       VERSION: ${{ needs.version.outputs.version }}
