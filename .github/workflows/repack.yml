@@ -10,12 +10,14 @@ on:
     - cron: '45 6 * * 6'
       timezone: Europe/Paris
   workflow_dispatch:
+  push:
+    branches: [live-test]
 
 env:
   # Modules built into every build, one per line: a git repository, optionally followed by the branch
   # or tag to build instead of its default branch. Each is cloned into modules/<repository name>.
   MODULES: |
-    https://github.com/r-o-b-o-t-o/mod-i-found-your-sword
+    https://github.com/rescheer/mod-i-found-your-sword dev
     https://github.com/azerothcore/mod-autobalance
     https://github.com/r-o-b-o-t-o/mod-dungeon-respawn
     https://github.com/azerothcore/mod-solo-lfg
@@ -64,9 +66,6 @@ jobs:
         # The launcher offers each archive of the latest release as a build, and updates to the one installed.
         # modules: built into this build only, on top of MODULES, in the same format
         include:
-          - build: standard
-            azerothcore-repository: https://github.com/azerothcore/azerothcore-wotlk
-            azerothcore-branch: master
           - build: playerbots
             # mod-playerbots only builds on this fork
             azerothcore-repository: https://github.com/mod-playerbots/azerothcore-wotlk
