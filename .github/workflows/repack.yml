@@ -152,11 +152,12 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $missing = @{
-            'src/common/Cryptography/OpenSSLCrypto.cpp' = 'Errors.h'
+            'src/common/Cryptography/OpenSSLCrypto.cpp' = '"Errors.h"'
+            'src/common/Utilities/Tokenize.h' = '<string>'
           }
           foreach ($file in $missing.Keys) {
             $path = Join-Path azerothcore $file
-            $include = "#include `"$($missing[$file])`""
+            $include = "#include $($missing[$file])"
             $source = Get-Content $path -Raw
             # Left alone once AzerothCore includes it itself
             if (-not $source.Contains($include)) {
@@ -183,12 +184,14 @@ jobs:
         with:
           arch: x64
 
-      # sccache can't cache precompiled headers, so they're off
+      # sccache can't cache precompiled headers, so they're off. _USE_MATH_DEFINES gives MSVC's math.h
+      # M_PI, which the files using it got from Define.h through the precompiled header; defined empty
+      # as Define.h does, so the two don't clash.
       - name: Configure
         run: >
           cmake -S azerothcore -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
-          -DUSE_COREPCH=OFF -DUSE_SCRIPTPCH=OFF
+          -DUSE_COREPCH=OFF -DUSE_SCRIPTPCH=OFF -DCMAKE_CXX_FLAGS_INIT="/D_USE_MATH_DEFINES="
           -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}\install"
           -DAPPS_BUILD=all -DTOOLS_BUILD=all -DSCRIPTS=static -DMODULES=static
           -DBUILD_TESTING=OFF -DWITH_WARNINGS=OFF
