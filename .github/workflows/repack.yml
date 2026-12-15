@@ -179,7 +179,9 @@ jobs:
 
       - name: Build
         run: |
-          cmake --build build --config Release --parallel
+          $PSNativeCommandUseErrorActionPreference = $true
+          # Keeps going past a failure, to report every file that fails at once
+          cmake --build build --config Release --parallel -- -k 0
           # Prints the cache hits, and releases the cache before it's saved
           sccache --stop-server
 
