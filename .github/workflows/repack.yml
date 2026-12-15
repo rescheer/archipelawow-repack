@@ -77,6 +77,9 @@ jobs:
       BUILD_MODULES: ${{ matrix.modules }}
       BOOST_ROOT: C:\local\boost
       MYSQL_DIR: C:\tools\mysql
+      SCCACHE_DIR: C:\sccache
+      # Bounds the cache entry each run saves: they all count against the repository's 10 GB of Actions cache
+      SCCACHE_CACHE_SIZE: 3G
 
     steps:
       - uses: actions/checkout@v7
@@ -143,9 +146,30 @@ jobs:
             git clone --depth 1 @branch $url "azerothcore/modules/$name"
           }
 
+      # Compiled objects carry over between runs, so only the files that changed are compiled again.
+      # A cache entry can't be overwritten: each run saves its own and restores the latest one.
+      - name: Cache the compiled objects
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: repack-sccache-${{ matrix.build }}-${{ github.run_id }}
+          restore-keys: repack-sccache-${{ matrix.build }}-
+
+      - name: Install sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+
+      # sccache only works with the Ninja generator, which needs the MSVC environment
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # sccache can't cache precompiled headers, so they're off
       - name: Configure
         run: >
-          cmake -S azerothcore -B build -A x64
+          cmake -S azerothcore -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          -DUSE_COREPCH=OFF -DUSE_SCRIPTPCH=OFF
           -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}\install"
           -DAPPS_BUILD=all -DTOOLS_BUILD=all -DSCRIPTS=static -DMODULES=static
           -DBUILD_TESTING=OFF -DWITH_WARNINGS=OFF
@@ -154,7 +178,10 @@ jobs:
           -DMYSQL_EXECUTABLE="$env:MYSQL_DIR\bin\mysql.exe"
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: |
+          cmake --build build --config Release --parallel
+          # Prints the cache hits, and releases the cache before it's saved
+          sccache --stop-server
 
       - name: Install
         run: cmake --install build --config Release
