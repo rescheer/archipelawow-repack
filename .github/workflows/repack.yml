@@ -146,6 +146,25 @@ jobs:
             git clone --depth 1 @branch $url "azerothcore/modules/$name"
           }
 
+      # With precompiled headers off, these files miss the headers the precompiled header gave them.
+      # AzerothCore only builds without them on Linux, so its Windows-only code isn't checked.
+      - name: Add the includes AzerothCore misses without precompiled headers
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $missing = @{
+            'src/common/Cryptography/OpenSSLCrypto.cpp' = 'Errors.h'
+          }
+          foreach ($file in $missing.Keys) {
+            $path = Join-Path azerothcore $file
+            $include = "#include `"$($missing[$file])`""
+            $source = Get-Content $path -Raw
+            # Left alone once AzerothCore includes it itself
+            if (-not $source.Contains($include)) {
+              Set-Content $path "$include`n$source" -NoNewline
+              Write-Host "Added $include to $file"
+            }
+          }
+
       # Compiled objects carry over between runs, so only the files that changed are compiled again.
       # A cache entry can't be overwritten: each run saves its own and restores the latest one.
       - name: Cache the compiled objects
