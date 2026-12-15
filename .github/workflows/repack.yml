@@ -167,8 +167,8 @@ jobs:
 
       # Compiled objects carry over between runs, so only the files that changed are compiled again.
       # A cache entry can't be overwritten: each run saves its own and restores the latest one.
-      - name: Cache the compiled objects
-        uses: actions/cache@v6
+      - name: Restore the compiled objects
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.SCCACHE_DIR }}
           key: repack-sccache-${{ matrix.build }}-${{ github.run_id }}
@@ -197,12 +197,25 @@ jobs:
           -DMYSQL_EXECUTABLE="$env:MYSQL_DIR\bin\mysql.exe"
 
       - name: Build
+        id: build
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          # Keeps going past a failure, to report every file that fails at once
-          cmake --build build --config Release --parallel -- -k 0
-          # Prints the cache hits, and releases the cache before it's saved
-          sccache --stop-server
+          try {
+            # Keeps going past a failure, to report every file that fails at once
+            cmake --build build --config Release --parallel -- -k 0
+          }
+          finally {
+            # Prints the cache hits, and releases the cache before it's saved
+            sccache --stop-server
+          }
+
+      # Even when the build failed, so the next run doesn't compile what did build again
+      - name: Save the compiled objects
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: repack-sccache-${{ matrix.build }}-${{ github.run_id }}
 
       - name: Install
         run: cmake --install build --config Release
